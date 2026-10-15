@@ -1,0 +1,8 @@
+__pycache__/
+*.py[cod]
+.venv/
+dst-wiki.local.json
+.idea/
+.DS_Store
+Thumbs.db
+Desktop.ini
