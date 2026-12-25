@@ -51,15 +51,51 @@ function probe(path) {
     task.standardInput = $.NSFileHandle.fileHandleWithNullDevice
     task.standardError = $.NSFileHandle.fileHandleWithNullDevice
     task.standardOutput = pipe
-    task.launch
-    const deadline = Date.now() + 15000
-    while (task.running && Date.now() < deadline) $.NSThread.sleepForTimeInterval(0.05)
-    if (task.running) {
-        task.terminate
-        return null
+    const input = pipe.fileHandleForReading, bytes = $.NSMutableData.data
+    const center = $.NSNotificationCenter.defaultCenter, loop = $.NSRunLoop.currentRunLoop
+    const now = () => $.NSProcessInfo.processInfo.systemUptime
+    let ready = false, eof = false
+    // Keep callbacks on the JXA thread; drain each chunk while the CLI can still write.
+    const observer = center.addObserverForNameObjectQueueUsingBlock(
+        $.NSFileHandleDataAvailableNotification, input, $.NSOperationQueue.mainQueue,
+        function () { ready = true })
+    try {
+        task.launch
+        let deadline = now() + 15
+        input.waitForDataInBackgroundAndNotify
+        while (!eof || task.running) {
+            // A descendant may have inherited stdout. Do not wait indefinitely for EOF.
+            if (!task.running) deadline = Math.min(deadline, now() + 1)
+            if (now() >= deadline) return null
+            if (!ready) {
+                loop.runModeBeforeDate($.NSDefaultRunLoopMode, $.NSDate.dateWithTimeIntervalSinceNow(0.025))
+                continue
+            }
+            ready = false
+            const chunk = input.availableData
+            const size = Number(chunk.length)
+            if (Number(bytes.length) + size > 256 * 1024) return null
+            if (size === 0) {
+                eof = true
+            } else {
+                bytes.appendData(chunk)
+                input.waitForDataInBackgroundAndNotify
+            }
+        }
+        return task.terminationStatus === 0 ? decode(bytes) : null
+    } finally {
+        center.removeObserver(observer)
+        input.closeFile
+        if (task.running) {
+            task.terminate
+            const grace = now() + 0.25
+            while (task.running && now() < grace) $.NSThread.sleepForTimeInterval(0.01)
+            if (task.running) {
+                ObjC.bindFunction("kill", ["int", ["int", "int"]])
+                $.kill(task.processIdentifier, 9)
+            }
+        }
     }
-    if (task.terminationStatus !== 0) return null
-    return decode(pipe.fileHandleForReading.readDataToEndOfFile)
 }
 
 function run([action, cli, home]) {

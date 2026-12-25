@@ -5,9 +5,19 @@ $windowsHost = [IO.Path]::DirectorySeparatorChar -eq '\'
 $explicit = $PSBoundParameters.ContainsKey('Cli')
 $source = if ($explicit) { 'explicit' } else { 'config' }
 
+function Write-Discovery($Response) {
+    # Preserve pipeline capture even in a host without a console. Escape UTF-16
+    # code units separately so supplementary characters round-trip as a pair.
+    $json = $Response | ConvertTo-Json -Compress
+    [regex]::Replace($json, '[^\x00-\x7f]', {
+        param($match)
+        '\u{0:x4}' -f [int][char]$match.Value
+    })
+}
+
 function Stop-Discovery([string] $Code) {
-    [ordered]@{ passed = $false; code = $Code; source = $source; action = $Action
-                fallback = 'manual' } | ConvertTo-Json -Compress
+    Write-Discovery ([ordered]@{ passed = $false; code = $Code; source = $source; action = $Action
+                fallback = 'manual' })
     exit 2
 }
 
@@ -102,7 +112,7 @@ $version = $report.cli_version
 if ($version -isnot [string] -or $version -notmatch '^[0-9]+\.[0-9]+\.[0-9]+\z' -or
     $version -match '^0+\.0*[0-5]\.') { Stop-Discovery 'incompatible_version' }
 if ($report.data.actions -cnotcontains $Action) { Stop-Discovery 'action_unavailable' }
-[ordered]@{ passed = $true; code = 'ok'; cli = $Cli; source = $source; action = $Action
-            cli_version = $version; report_version = 1 } | ConvertTo-Json -Compress
+Write-Discovery ([ordered]@{ passed = $true; code = 'ok'; cli = $Cli; source = $source; action = $Action
+            cli_version = $version; report_version = 1 })
 
 exit 0

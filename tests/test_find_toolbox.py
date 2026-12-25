@@ -1,4 +1,4 @@
-"""Isolated Skill discovery checks on macOS, optionally including PowerShell 7."""
+"""Isolated macOS discovery checks and PowerShell output checks on either platform."""
 import json
 import os
 from pathlib import Path
@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 
 SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
@@ -47,18 +48,20 @@ class Discovery:
         else:
             self.default = home / ".local/share/dst-toolbox/current/dst-toolbox"
 
-    def check(self, code, *, cli=None, report=None, status=0, called=None):
+    def check(self, code, *, cli=None, report=None, status=0, called=None, timeout=25):
         args = [*self.command]
         if cli is not None:
             args.extend(["-Cli" if self.ps else "--cli", str(cli)])
         output = json.dumps(REPORT) + "\n" if report is None else report
         self.trace.unlink(missing_ok=True)
         prior = self.config.read_bytes() if self.config.exists() else None
-        proc = subprocess.run(args, cwd=self.mod, capture_output=True, timeout=25,
+        proc = subprocess.run(args, cwd=self.mod, capture_output=True, timeout=timeout,
                               env=dict(self.env, REPORT=output, STATUS=str(status)))
         self.assertEqual(proc.stderr, b"")
         self.assertEqual(proc.returncode, 0 if code == "ok" else 2, proc.stdout)
         self.assertEqual(len(proc.stdout.splitlines()), 1)
+        if self.ps:
+            self.assertTrue(proc.stdout.isascii())
         result = json.loads(proc.stdout)
         self.assertEqual(result["code"], code)
         self.assertIs(result["passed"], code == "ok")
@@ -122,15 +125,90 @@ class Discovery:
 
 @unittest.skipUnless(sys.platform == "darwin", "requires system JXA")
 class MacDiscovery(Discovery, unittest.TestCase):
+    def test_large_report(self):
+        stub(self.default)
+        text = json.dumps(REPORT | {"padding": "a" * (128 * 1024)})
+        self.check("ok", called=self.default, report=text, timeout=5)
+
+    def test_oversized_report(self):
+        stub(self.default)
+        text = json.dumps(REPORT | {"padding": "a" * (320 * 1024)})
+        self.check("probe_failed", called=self.default, report=text, timeout=5)
+
+    def test_inherited_writer(self):
+        # Parent exiting does not imply EOF. A child may still have the write end.
+        path = stub(self.default)
+        path.write_text(path.read_text().replace('exit "$STATUS"', '/bin/sleep 5 &'))
+        self.check("probe_failed", called=path, timeout=3)
+
+    def test_timeout_stops_probe_ignoring_termination(self):
+        path = stub(self.default)
+        path.write_text(path.read_text().replace(
+            'exit "$STATUS"', 'echo $$ > "$TRACE.pid"\ntrap "" TERM\nexec /bin/sleep 25'))
+        self.check("probe_failed", called=path, timeout=20)
+        pid = int(Path(str(self.trace) + ".pid").read_text())
+        for _ in range(50):
+            try:
+                os.kill(pid, 0)
+            except ProcessLookupError:
+                return
+            time.sleep(0.02)
+        self.fail("timed-out probe still running")
+
     ps = False
     command = ["/bin/bash", SCRIPTS / "find_toolbox.sh", "--action", "wiki.read"]
 
 
 @unittest.skipUnless(sys.platform == "darwin" and shutil.which("pwsh"), "requires pwsh on macOS")
 class PowerShellDiscovery(Discovery, unittest.TestCase):
+    def test_ascii_json_and_caller_state(self):
+        path = stub(self.base / "用户 🚀, [test]" / "dst-toolbox.exe")
+        script = """
+$before = $OutputEncoding
+& $env:PROBE -Action wiki.read -Cli $env:EXPECTED
+$captured = & $env:PROBE -Action wiki.read -Cli $env:EXPECTED | ConvertFrom-Json
+if (!$captured.passed -or $captured.cli -cne $env:EXPECTED) { exit 11 }
+if ($OutputEncoding -ne $before) { exit 12 }
+$failed = & $env:PROBE -Action missing -Cli $env:EXPECTED | ConvertFrom-Json
+if ($failed.code -ne "action_unavailable" -or $LASTEXITCODE -ne 2) { exit 13 }
+if ($OutputEncoding -ne $before) { exit 14 }
+exit 0
+"""
+        env = dict(self.env, PROBE=str(self.command[3]), EXPECTED=str(path),
+                   REPORT=json.dumps(REPORT), STATUS="0")
+        proc = subprocess.run([self.command[0], "-NoProfile", "-Command", script],
+                              cwd=self.mod, env=env, capture_output=True, timeout=10)
+        self.assertEqual((proc.returncode, proc.stderr), (0, b""))
+        self.assertTrue(proc.stdout.isascii())
+        self.assertEqual(json.loads(proc.stdout)["cli"], str(path))
+
     ps = True
     command = [shutil.which("pwsh"), "-NoProfile", "-File", SCRIPTS / "find_toolbox.ps1",
                "-Action", "wiki.read"]
+
+
+class PowerShellOutput(unittest.TestCase):
+    def test_invalid_action_without_console(self):
+        # This early error path needs neither an installed CLI nor a user configuration.
+        hosts = [shutil.which("pwsh")]
+        if os.name == "nt":
+            hosts.append(shutil.which("powershell"))
+        if not any(hosts):
+            self.skipTest("requires PowerShell")
+        action = '错"误\\🚀'
+        for host in filter(None, hosts):
+            with self.subTest(host=host):
+                proc = subprocess.run(
+                    [host, "-NoProfile", "-NonInteractive", "-File",
+                     SCRIPTS / "find_toolbox.ps1", "-Action", action],
+                    stdin=subprocess.DEVNULL, capture_output=True, timeout=10,
+                    creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
+                    start_new_session=os.name != "nt")
+                self.assertEqual((proc.returncode, proc.stderr), (2, b""))
+                self.assertTrue(proc.stdout.isascii())
+                self.assertEqual(len(proc.stdout.splitlines()), 1)
+                result = json.loads(proc.stdout)
+                self.assertEqual((result["code"], result["action"]), ("invalid_arguments", action))
 
 
 if __name__ == "__main__":
