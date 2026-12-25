@@ -20,6 +20,22 @@ K／S／T 均为文档占位符，执行前替换为实际绝对路径。**替�
 
 以宿主提供的当前加载 `SKILL.md` 的实际绝对路径所在目录为准，用于解析包内链接与调用随包脚本。S 绑定当前 Skill 包；切换 Skill 时使用该包的 S，不沿用另一包的安装根。
 
+## 可选 CLI
+
+查询或处理资源时，可用当前 Skill 的 S 探测已安装的工具箱。按平台选一条，将 `wiki.read` 换成目标动作。同一动作与路径未变化时复用结果。
+
+```bash
+bash "<S>/scripts/find_toolbox.sh" --action wiki.read
+```
+
+```powershell
+& "<S>/scripts/find_toolbox.ps1" -Action wiki.read
+```
+
+优先使用用户明确指定的可信程序（追加 `--cli "<可执行文件绝对路径>"` 或 `-Cli "<可执行文件绝对路径>"`），其次读取 `~/.dst-wiki/config.json` 的可选字段 `toolbox_cli`。两者都未提供时，macOS 查 `$HOME/.local/share/dst-toolbox/current/dst-toolbox`，Windows 查 `%LOCALAPPDATA%\dst-toolbox\current\dst-toolbox.exe`。指定路径或配置无效时不另找程序。不要从模组目录、PATH 或邻仓挑选可执行文件。`toolbox_root` 仍只指工程源码仓 T。
+
+脚本只调用 `--json capabilities`，要求退出 0、单行 JSON、`passed=true`、`code=ok`、`report_version=1`、`cli_version` 至少为稳定版 `0.6.0` 且 `data.actions` 包含目标动作。探测成功时，用返回的 `cli` 绝对路径替换示例中的 `dst-toolbox`，路径独立传参（PowerShell 用 `&`），保留首个参数 `--json`。探测退出 2 时按 `code` 提示降级（`fallback=manual`）。无法执行脚本时也继续原有流程，不下载、不写配置。
+
 ## T：可选工具箱根
 
 仅工程增强需要时定位，按下列顺序：① 本次明确的绝对路径；② 同一用户配置的 `toolbox_root`；③ 在当前工作区定向查一次既有 checkout——「工作区」指知识根所在目录及其一层父目录，「定向」指按常见目录名（如 `dst-toolbox`）看有没有，不递归全盘。③ 的命中只用于本次，不写回配置。缺失或失效不阻断基础查询／维护，不为普通任务要求补齐 T；已确认缺失／不可用的结果按上述条件复用，不重复尝试或提示安装。

@@ -32,6 +32,8 @@
 
 普通查询、知识生成与案例维护无需 Python、Rust、LuaLS、fork 或工具箱。生成技术内容仍需定向核验源码；缺少源码时可查询已有 Wiki，并说明当前版本的核验缺口。
 
+macOS 和 Windows 可按[可选 CLI](references/setup/paths.md#可选-cli)自动发现已安装的 `dst-toolbox` 0.6.0 或更新稳定版。自定义位置可用 `toolbox_cli` 指定可信可执行文件的绝对路径。探测无需 Python，不修改配置，未安装时仍可直接读 Markdown。
+
 查询直接使用现有知识，不自动核对游戏是否更新或执行版本／哈希对比；需要跟进版本时，明确提出版本核验或知识库维护请求。
 
 ## 按需准备源码
@@ -53,6 +55,8 @@ references/
 assets/templates/                # 实际生成时按需读取的模板
 assets/prompts/                  # 实际派发／交接新页或版本维护任务时才用的提示词骨架
 scripts/
+├── find_toolbox.ps1             # 探测可选 CLI 及指定动作（Windows / PowerShell）
+├── find_toolbox.sh              # 探测可选 CLI 及指定动作（macOS / Bash）
 ├── resolve_paths.ps1            # 只读定位知识／源码／可选工具箱（Windows / PowerShell）
 ├── resolve_paths.sh             # 只读定位知识／源码／可选工具箱（macOS / Linux）
 ├── setup_raw.ps1                # 按需准备本地源码快照（Windows / PowerShell）
@@ -73,8 +77,9 @@ AI 从 SKILL.md 直达任务规则，路径、模板、格式及工具说明按�
 
 行数、字节和链接数量仅在专项检视或读取成本对比时记带日期的快照，日常修改不要求重记；链接方向与数量不作为质量门槛，按实际发现／读取用途保留必要入口。结构统计不等于模型加载量或 token 收益。
 
-- 本包是配置定位、源码准备脚本与共享日志规则的权威源。`dst-mod-dev-skill` 的分发副本由 [dst-toolbox](https://github.com/dst-dev-org/dst-toolbox) 中的 `scripts/tools/maintenance/sync_skill_helpers.py` 显式同步，并更新 `bundled-helpers.json` 哈希清单；安装后的本包不依赖模组开发 Skill 或工具箱。
+- 本包是 CLI 探测、配置定位、源码准备脚本与共享日志规则的权威源。`dst-mod-dev-skill` 的分发副本由 [dst-toolbox](https://github.com/dst-dev-org/dst-toolbox) 中的 `scripts/tools/maintenance/sync_skill_helpers.py` 显式同步，并更新 `bundled-helpers.json` 哈希清单；安装后的本包不依赖模组开发 Skill 或工具箱。
 - 页面格式、标签与大小规则只在 [write-format.md](references/maintain/write-format.md) 维护，工具箱通过 `--format` 读取；源码知识页可按复杂度选择 `size_class`，未标注的已有页保持标准档，无需迁移。[维护校验](references/maintain/verify-wiki.md#按变更选择) 只留检查选择、常用命令与结果判断；[工程专项](references/maintain/verify-engineering.md) 仅工程任务读取。工具箱维护参数、输出和实际范围：`references/wiki-validation.md`、`references/source-baseline.md` 与 `references/source-link-migration.md`，接口核验与机器格式同样留在那里。
+- CLI 探测脚本改动在 macOS 用 `python3 -B tests/test_find_toolbox.py -v` 验证。有 `pwsh` 时一并测试 PowerShell 逻辑，Windows 路径和原生进程仍需在 Windows 验收。
 - 定位脚本改动在隔离目录验证：Windows／PowerShell 用 [verify_paths.ps1](tests/verify_paths.ps1)（`pwsh -NoProfile -File tests/verify_paths.ps1` 或 `powershell`），macOS／Linux 用 [verify_paths.sh](tests/verify_paths.sh)（`bash tests/verify_paths.sh`）；此测试不覆盖源码准备脚本。
 - 源码准备脚本 `setup_raw.ps1`／`setup_raw.sh` 改动用工具箱的 [test_setup_raw.py](https://github.com/dst-dev-org/dst-toolbox/blob/master/scripts/tests/python/test_setup_raw.py) 验证。以下命令显式选定本包脚本；Windows 可用 `DST_TEST_POWERSHELL` 指定 `powershell` 或 `pwsh`；macOS／Linux 设置 `DST_SETUP_SH_SCRIPT`（或指向同目录的 `DST_SETUP_SCRIPT`）即自动执行 POSIX 用例。测试环境不是日常使用前置。
 
@@ -92,7 +97,7 @@ DST_SETUP_SH_SCRIPT="<dst-wiki-skill绝对路径>/scripts/setup_raw.sh" \
 
 Windows 跨盘测试可将 `DST_TEST_OTHER_DRIVE_TEMP` 设为与默认临时目录不同盘符、已存在且可写的绝对目录；未设置则跳过跨盘用例。测试只在该目录内创建临时子目录并清理，不使用真实游戏安装。
 
-公共 helper 或日志规则修改后，用以下命令同步四份脚本（定位与源码准备各有 PowerShell 和 Bash 两版）及一份日志规则，并更新哈希清单。将占位符替换为实际绝对路径。此步骤需要 Python，仅用于包维护。
+公共 helper 或日志规则修改后，用以下命令同步六份脚本（CLI 探测、定位与源码准备各有 PowerShell 和 Bash 两版）及一份日志规则，并更新哈希清单。将占位符替换为实际绝对路径。此步骤需要 Python，仅用于包维护。
 
 ```text
 python "<工具箱绝对路径>/scripts/tools/maintenance/sync_skill_helpers.py" --source-skill "<dst-wiki-skill绝对路径>" --development-skill "<dst-mod-dev-skill绝对路径>"

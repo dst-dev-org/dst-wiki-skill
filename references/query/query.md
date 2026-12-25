@@ -2,7 +2,7 @@
 
 K 尚未确认时才按 [路径约定](../setup/paths.md) 定位，已确认则复用；本文件的 `wiki/`、`raw/` 均相对 K。仅查询已有内容时，不写知识页或日志。明确整理通用骨架才读 [骨架维护](../maintain/maintain-skeleton.md)，其他知识写入／检查读 [维护规范](../maintain/maintain-wiki.md)。判断模组是否需要为游戏版本更新适配时，读 [版本适配查询](read-update.md)；普通查询不加载该规则与历史更新报告。
 
-基础查询直接搜索／读取现有 Markdown 和必要源码，不主动执行版本／来源哈希巡检或判断是否最新。用户明确要求版本核验或判断是否最新时，才读[版本维护](../maintain/maintain-version.md)；其他知识维护按对应入口执行。查询脚本与索引缓存仅作可选增强。
+基础查询直接搜索／读取现有 Markdown 和必要源码，不主动执行版本／来源哈希巡检或判断是否最新。用户明确要求版本核验或判断是否最新时，才读[版本维护](../maintain/maintain-version.md)；其他知识维护按对应入口执行。需要按章节读取、筛选候选或查已有源码索引时，按[可选 CLI](../setup/paths.md#可选-cli)探测 `wiki.read`、`wiki.search` 或 `source.query`。未安装或操作失败时继续以下人工查询。
 
 ## 源码准备
 
@@ -49,4 +49,4 @@ K 尚未确认时才按 [路径约定](../setup/paths.md) 定位，已确认则�
 
 给出本题结论、依据及未核验范围；代码沿用实际加载环境。生成／修改模组入口，或需判断 GLOBAL／名称可见性时，按需读 `K/wiki/cookbook/mod-starter.md#全局名称与加载环境`；已有同会话有效结论则复用。
 
-已定位的工具箱 `dst-toolbox` 及 Python 可用时，按需读 [Wiki 查询脚本 query_wiki.py](search-wiki.md) 或 [源码索引查询脚本 source_index.py](query-source.md)。不默认读日志、维护规范、模板、全部 Wiki／AST／JSON，不自动展开无关链接；复用同会话未变化内容。
+CLI 可用，或已确认可信工程仓 T 和 Python 时，按需读 [Wiki 检索工具](search-wiki.md) 或 [源码索引查询](query-source.md)。不默认读日志、维护规范、模板、全部 Wiki／AST／JSON，不自动展开无关链接；复用同会话未变化内容。
