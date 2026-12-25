@@ -66,7 +66,7 @@ LICENSE                          # CC BY-SA 4.0 完整法律文本
 NOTICE                           # 授权范围、署名与例外
 ```
 
-AI 从 SKILL.md 直达任务规则，路径、模板、格式及工具说明按条件读取。日常查询与知识维护不加载 README／PLAN、工程设计或历史报告。references 子目录不另设 README 或 index。
+AI 从 SKILL.md 直达任务规则，路径、模板、格式及工具说明按条件读取。日常查询与知识维护不加载 README 或工程设计。references 子目录不另设 README 或 index。
 
 新建或重组时按[页面格式](references/maintain/write-format.md#页面结构)选一份模板。玩家角色本体用[角色专用模板](assets/templates/player-character.md)，其他实体用普通 Prefab 模板。非组件差异见[类型选择](references/maintain/source-types.md)。
 
@@ -103,7 +103,7 @@ Windows 跨盘测试可将 `DST_TEST_OTHER_DRIVE_TEMP` 设为与默认临时目�
 python "<工具箱绝对路径>/scripts/tools/maintenance/sync_skill_helpers.py" --source-skill "<dst-wiki-skill绝对路径>" --development-skill "<dst-mod-dev-skill绝对路径>"
 ```
 
-工程进度见 [PLAN.md](PLAN.md)，包内职责见 [工程设计](docs/design.md)。安装发现与定位见 [宿主基础检视](docs/reports/host-basic.md)，自主路由与读取成本见 [独立使用检视](docs/reports/runtime-20261016.md)，脚本与隔离检查见 [脚本检视](docs/reports/scripts.md)。各报告只覆盖实际记录的范围，不代表所有宿主的自主流程均已通过。
+包内职责与技术边界见 [工程设计](docs/design.md)。以上脚本测试只覆盖实际记录的范围，不代表所有宿主的自主流程均已通过。
 
 <!-- dist:exclude-end -->
 
